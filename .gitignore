@@ -1,0 +1,21 @@
+# Dependency directories (Wajib)
+node_modules/
+
+# Build output (Wajib, hasil build Vite)
+dist/
+dist-ssr/
+
+# Environment variables (Sangat Penting, agar rahasia tidak bocor)
+.env
+.env.local
+.env.*.local
+
+# Log files (Opsional tapi disarankan)
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS generated files (Opsional)
+.DS_Store
+Thumbs.db
