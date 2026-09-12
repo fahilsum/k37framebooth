@@ -4,10 +4,12 @@ import { FILTERS } from '../../utils/constants/filters';
 
 interface CameraViewProps {
   selectedFilter?: string;
+  children?: React.ReactNode;
 }
 
 export const CameraView: React.FC<CameraViewProps> = ({ 
-  selectedFilter = 'none'
+  selectedFilter = 'none',
+  children
 }) => {
   const { 
     videoRef, 
@@ -45,14 +47,30 @@ export const CameraView: React.FC<CameraViewProps> = ({
     return (
       <div className="bg-red-50 border border-red-200 rounded-lg p-4 md:p-6 text-center">
         <span className="text-3xl md:text-4xl mb-2 block">📷</span>
-        <h3 className="text-red-800 font-semibold mb-2 text-sm md:text-base">Kamera Error</h3>
-        <p className="text-red-600 text-xs md:text-sm mb-4">{error}</p>
-        <button 
-          onClick={() => startCamera()}
-          className="bg-red-600 text-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-xs md:text-sm hover:bg-red-700"
-        >
-          Coba Lagi
-        </button>
+        <h3 className="text-red-800 font-semibold mb-2 text-sm md:text-base">Kamera Tidak Tersedia</h3>
+        <p className="text-red-600 text-xs md:text-sm mb-4 max-w-md mx-auto">{error}</p>
+        
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button 
+            onClick={() => startCamera(selectedDeviceId || undefined)}
+            className="bg-red-600 text-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-xs md:text-sm hover:bg-red-700 transition"
+          >
+            Coba Lagi
+          </button>
+          
+          {devices.length > 1 && (
+            <button 
+              onClick={() => {
+                const currentIndex = devices.findIndex(d => d.deviceId === selectedDeviceId);
+                const nextIndex = (currentIndex + 1) % devices.length;
+                startCamera(devices[nextIndex].deviceId);
+              }}
+              className="bg-gray-800 text-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-xs md:text-sm hover:bg-gray-700 transition flex items-center gap-1.5"
+            >
+              <span>🔄</span> Pindah Kamera Lain
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -92,24 +110,22 @@ export const CameraView: React.FC<CameraViewProps> = ({
           }}
         />
         
-        {/* Status badge - lebih kecil di mobile */}
-        <div className="absolute top-2 left-2 md:top-3 md:left-3 bg-black/50 text-white text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 md:py-1 rounded-full backdrop-blur-sm">
-          {status === 'active' ? '● Live' : '...'}
-        </div>
-
         {/* Device info - lebih kecil di mobile */}
         {devices.length > 0 && (
-          <div className="absolute bottom-2 left-2 md:bottom-3 md:left-3 bg-black/50 text-white text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 md:py-1 rounded-full backdrop-blur-sm max-w-[150px] md:max-w-none truncate">
+          <div className="absolute bottom-2 left-2 md:bottom-3 md:left-3 bg-black/50 text-white text-[10px] md:text-xs px-2 py-0.5 md:py-1 rounded-full backdrop-blur-sm max-w-[180px] md:max-w-none truncate">
             {devices.find(d => d.deviceId === selectedDeviceId)?.label || 'Kamera'}
           </div>
         )}
 
         {/* Filter indicator - lebih kecil di mobile */}
         {selectedFilter !== 'none' && (
-          <div className="absolute top-2 right-2 md:top-3 md:right-3 bg-purple-600/80 text-white text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 md:py-1 rounded-full backdrop-blur-sm">
+          <div className="absolute top-2 right-2 md:top-3 md:right-3 bg-purple-600/80 text-white text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 md:py-1 rounded-full backdrop-blur-sm z-10">
             🎨 {activeFilter?.name}
           </div>
         )}
+
+        {/* Overlay anak (seperti CountdownTimer) persis di dalam kotak video */}
+        {children}
       </div>
 
       {/* Tombol Switch Kamera (muncul jika ada lebih dari 1 kamera) */}
@@ -119,13 +135,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
             onClick={() => {
               const currentIndex = devices.findIndex(d => d.deviceId === selectedDeviceId);
               const nextIndex = (currentIndex + 1) % devices.length;
-              startCamera(devices[nextIndex].deviceId); // Pindah ke kamera berikutnya
+              startCamera(devices[nextIndex].deviceId);
             }}
             className="bg-white/20 hover:bg-white/30 transition backdrop-blur-sm text-white border border-white/30 rounded-full px-4 py-2 text-sm font-medium flex items-center gap-2 cursor-pointer relative z-10"
             title="Ganti Kamera"
           >
             <span className="text-lg">🔄</span>
-            {devices.find(d => d.deviceId === selectedDeviceId)?.label || 'K37 Frame'}
+            {devices.find(d => d.deviceId === selectedDeviceId)?.label || 'Ganti Kamera'}
           </button>
         </div>
       )}

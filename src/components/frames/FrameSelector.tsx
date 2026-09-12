@@ -62,6 +62,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                 onClick={() => onSelectBgColor(color.id)}
                 className={`
                   p-2 md:p-3 h-12 md:h-16 rounded-lg transition-all flex flex-col items-center justify-center
+                  border border-black/10
                   ${selectedBgColor === color.id 
                     ? 'ring-2 ring-white scale-105 shadow-lg' 
                     : 'hover:scale-105 hover:ring-2 hover:ring-white/50'}
@@ -70,11 +71,11 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                 title={color.name}
               >
                 <span 
-                  className="text-[8px] md:text-[10px] font-medium mt-1"
+                  className="text-[8px] md:text-[10px] font-medium mt-1 text-center leading-tight"
                   style={{ 
-                    color: ['dark-navy', 'classic-maroon'].includes(color.id) 
+                    color: ['dark-navy', 'classic-maroon', 'deep-black', 'mocha-brown'].includes(color.id) 
                       ? 'white' 
-                      : 'black' 
+                      : '#1f2937' 
                   }}
                 >
                   {color.name}

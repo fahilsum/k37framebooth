@@ -28,57 +28,93 @@ export const useCamera = (): UseCameraReturn => {
   const [hasPermission, setHasPermission] = useState(false);
   
   const streamRef = useRef<MediaStream | null>(null);
+  const isMountedRef = useRef(true);
+  const devicesRef = useRef<CameraDevice[]>([]);
+  devicesRef.current = devices;
 
   // Cek dukungan browser
   const isBrowserSupported = useCallback((): boolean => {
-    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    return !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   }, []);
 
   // Dapatkan daftar kamera yang tersedia
   const getCameraDevices = useCallback(async (): Promise<CameraDevice[]> => {
     try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = devices
+      if (!isBrowserSupported()) return [];
+      const devList = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devList
         .filter(device => device.kind === 'videoinput')
         .map(device => ({
           deviceId: device.deviceId,
           label: device.label || `Kamera ${device.deviceId.slice(0, 5)}...`
         }));
       
-      setDevices(videoDevices);
+      if (isMountedRef.current) {
+        setDevices(videoDevices);
+      }
       return videoDevices;
     } catch (err) {
       console.error('Gagal mendapatkan daftar kamera:', err);
       return [];
+    }
+  }, [isBrowserSupported]);
+
+  // Hentikan kamera
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      try {
+        streamRef.current.getTracks().forEach(track => {
+          track.stop();
+          track.enabled = false;
+        });
+      } catch (e) {
+        console.warn('Error stopping camera track:', e);
+      }
+      streamRef.current = null;
+    }
+    
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    
+    if (isMountedRef.current) {
+      setStatus('stopped');
     }
   }, []);
 
   // Minta izin akses kamera
   const requestPermission = useCallback(async (): Promise<boolean> => {
     if (!isBrowserSupported()) {
-      setError('Browser tidak mendukung akses kamera');
+      if (isMountedRef.current) {
+        setError('Browser tidak mendukung akses kamera');
+      }
       return false;
     }
 
     try {
-      setStatus('requesting');
-      // Minta izin dengan constraints minimal
+      if (isMountedRef.current) setStatus('requesting');
+      // Minta izin langsung
       const stream = await navigator.mediaDevices.getUserMedia({ 
         video: true,
         audio: false 
       });
       
-      // Hentikan stream sementara
-      stream.getTracks().forEach(track => track.stop());
-      
+      if (!isMountedRef.current) {
+        // Komponen unmounted saat menunggu izin - matikan stream agar hardware tidak bocor
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
+
       setHasPermission(true);
       setError(null);
+      streamRef.current = stream;
+      setStatus('active');
       
-      // Setelah izin diberikan, kita bisa dapatkan daftar device dengan label
+      // Update device list
       await getCameraDevices();
-      
       return true;
     } catch (err) {
+      if (!isMountedRef.current) return false;
       setHasPermission(false);
       setStatus('error');
       
@@ -87,124 +123,217 @@ export const useCamera = (): UseCameraReturn => {
           setError('Izin kamera ditolak. Izinkan akses kamera di browser Anda.');
         } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
           setError('Tidak ada kamera ditemukan di perangkat ini.');
-        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-          setError('Kamera sedang digunakan oleh aplikasi lain.');
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError' || err.message.includes('Could not start video source')) {
+          setError('Kamera tidak dapat diakses (sedang digunakan aplikasi/tab lain). Tutup aplikasi lain lalu coba lagi.');
         } else {
           setError(`Gagal mengakses kamera: ${err.message}`);
         }
       } else {
-        setError('Terjadi kesalahan tidak diketahui');
+        setError('Terjadi kesalahan tidak diketahui saat mengakses kamera.');
       }
       
       return false;
     }
   }, [isBrowserSupported, getCameraDevices]);
 
-  // Hentikan kamera
-  const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => {
-        track.stop();
-        track.enabled = false;
-      });
-      streamRef.current = null;
-    }
-    
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    
-    setStatus('stopped');
-  }, []);
-
-  // Mulai kamera
+  // Mulai kamera dengan strategi fallback otomatis
   const startCamera = useCallback(async (deviceId?: string): Promise<void> => {
-    // Bersihkan stream lama jika ada
-    stopCamera();
-
-    if (!hasPermission) {
-      const permitted = await requestPermission();
-      if (!permitted) return;
+    if (!isBrowserSupported()) {
+      if (isMountedRef.current) {
+        setStatus('error');
+        setError('Browser tidak mendukung akses kamera.');
+      }
+      return;
     }
 
-    try {
-      setStatus('requesting');
+    // Bersihkan stream lama jika ada dan beri jeda singkat agar hardware melepaskan resource
+    if (streamRef.current) {
+      stopCamera();
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+
+    if (!isMountedRef.current) return;
+    setStatus('requesting');
+    setError(null);
+
+    // Siapkan daftar strategi constraints
+    const strategies: MediaStreamConstraints[] = deviceId
+      ? [
+          {
+            video: {
+              deviceId: { exact: deviceId },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false
+          },
+          {
+            video: {
+              deviceId: { exact: deviceId },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false
+          },
+          {
+            video: {
+              deviceId: { exact: deviceId }
+            },
+            audio: false
+          }
+        ]
+      : [
+          {
+            video: {
+              facingMode: 'user',
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false
+          },
+          {
+            video: {
+              facingMode: 'user',
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false
+          },
+          {
+            video: true,
+            audio: false
+          }
+        ];
+
+    let activeStream: MediaStream | null = null;
+    let lastError: unknown = null;
+
+    for (let i = 0; i < strategies.length; i++) {
+      if (!isMountedRef.current) break;
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia(strategies[i]);
+        if (activeStream) {
+          break;
+        }
+      } catch (err) {
+        lastError = err;
+        console.warn(`Camera strategy #${i + 1} failed:`, err);
+        if (i < strategies.length - 1 && isMountedRef.current) {
+          await new Promise(resolve => setTimeout(resolve, 120));
+        }
+      }
+    }
+
+    // Proteksi lifecycle: jika komponen unmount saat getUserMedia sedang berlangsung
+    if (!isMountedRef.current) {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+      }
+      return;
+    }
+
+    if (activeStream) {
+      streamRef.current = activeStream;
+      setHasPermission(true);
       setError(null);
-
-      // Siapkan constraints
-      const constraints: MediaStreamConstraints = {
-        video: deviceId 
-          ? { deviceId: { exact: deviceId } }
-          : { facingMode: 'user' }, // default kamera depan
-        audio: false
-      };
-
-      // Minta stream kamera
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      streamRef.current = stream;
-
-      // Set stream ke video element
-
       setStatus('active');
-      
-     // Panggil getCameraDevices() untuk mendapatkan daftar terbaru dengan label lengkap.
-      // Fungsi ini juga akan memanggil setDevices() untuk update state.
-      const currentDevices = await getCameraDevices();
 
-      // Jika deviceId tidak diberikan, set default dari daftar yang baru didapat.
-      // Jika diberikan, pastikan itu yang terpilih.
+      // Sambungkan langsung jika videoRef sudah terpasang
+      if (videoRef.current) {
+        videoRef.current.srcObject = activeStream;
+        videoRef.current.play().catch(e => console.warn('Autoplay error:', e));
+      }
+
+      // Pastikan selectedDeviceId sesuai dengan track aktif atau deviceId yang diminta
       if (deviceId) {
         setSelectedDeviceId(deviceId);
-      } else if (currentDevices.length > 0) {
-        setSelectedDeviceId(currentDevices[0].deviceId);
+      } else {
+        const videoTrack = activeStream.getVideoTracks()[0];
+        const trackDeviceId = videoTrack?.getSettings()?.deviceId;
+        if (trackDeviceId) {
+          setSelectedDeviceId(trackDeviceId);
+        }
       }
 
-    } catch (err) {
+      // Perbarui daftar device jika label belum terisi
+      try {
+        const currentDevices = await getCameraDevices();
+        if (!deviceId && currentDevices.length > 0 && isMountedRef.current) {
+          setSelectedDeviceId(prev => prev || currentDevices[0].deviceId);
+        }
+      } catch (e) {
+        console.warn('Error fetching camera devices:', e);
+      }
+    } else {
+      if (!isMountedRef.current) return;
       setStatus('error');
-      
-      if (err instanceof Error) {
-        if (err.name === 'NotAllowedError') {
-          setError('Izin kamera ditolak. Periksa pengaturan browser Anda.');
+
+      // Identifikasi nama perangkat yang gagal dibuka secara fresh tanpa stale closure
+      const currentDevices = devicesRef.current;
+      const targetDevice = currentDevices.find(d => d.deviceId === deviceId);
+      const devName = targetDevice?.label ? `"${targetDevice.label}"` : 'Kamera';
+
+      if (lastError instanceof Error) {
+        const errMsg = lastError.message || '';
+        if (lastError.name === 'NotAllowedError' || lastError.name === 'PermissionDeniedError') {
+          setError('Izin kamera ditolak. Silakan berikan izin kamera pada browser Anda.');
           setHasPermission(false);
-        } else if (err.name === 'NotFoundError') {
-          setError('Kamera dengan spesifikasi tersebut tidak ditemukan.');
-        } else if (err.name === 'OverconstrainedError') {
-          setError('Kamera tidak mendukung resolusi yang diminta.');
+        } else if (lastError.name === 'NotFoundError' || lastError.name === 'DevicesNotFoundError') {
+          setError(`${devName} tidak ditemukan atau terputus.`);
+        } else if (
+          lastError.name === 'NotReadableError' || 
+          lastError.name === 'TrackStartError' || 
+          errMsg.includes('Could not start video source')
+        ) {
+          setError(`${devName} tidak dapat diakses (sedang digunakan aplikasi lain atau belum terhubung).`);
+        } else if (lastError.name === 'OverconstrainedError') {
+          setError(`Format video ${devName} tidak didukung oleh perangkat.`);
         } else {
-          setError(`Gagal memulai kamera: ${err.message}`);
+          setError(`Gagal memulai ${devName}: ${errMsg}`);
         }
       } else {
-        setError('Gagal memulai kamera');
+        setError(`Gagal memulai ${devName}.`);
       }
-      
-      console.error('startCamera error:', err);
+      console.error('startCamera error:', lastError);
     }
-  }, [hasPermission, requestPermission, stopCamera, getCameraDevices]);
+  }, [isBrowserSupported, stopCamera, getCameraDevices]);
 
-  // Bersihkan stream saat komponen unmount
+  // Lifecycle & unmount cleanup listener
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCamera();
     };
   }, [stopCamera]);
 
   // Dapatkan daftar device saat mount (jika sudah ada izin)
   useEffect(() => {
-    if (hasPermission) {
+    if (hasPermission && isMountedRef.current) {
       getCameraDevices();
     }
   }, [hasPermission, getCameraDevices]);
 
-  // Sambungkan stream ke elemen video setelah status menjadi active dan video di-render di layar
+  // Sambungkan stream ke elemen video dengan event listener yang dibersihkan dengan aman
   useEffect(() => {
     if (status === 'active' && videoRef.current && streamRef.current) {
       const videoElement = videoRef.current;
       videoElement.srcObject = streamRef.current;
       
-      videoElement.onloadedmetadata = () => {
+      const handleMetadata = () => {
         videoElement.play().catch(err => {
           console.error('Gagal memutar video:', err);
         });
+      };
+
+      videoElement.addEventListener('loadedmetadata', handleMetadata);
+      // Fallback jika loadedmetadata sudah terpicu sebelumnya
+      if (videoElement.readyState >= 1) {
+        handleMetadata();
+      }
+
+      return () => {
+        videoElement.removeEventListener('loadedmetadata', handleMetadata);
       };
     }
   }, [status]);

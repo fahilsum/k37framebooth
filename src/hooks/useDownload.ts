@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { PhotoData } from './usePhotoCapture';
 import { generatePhotoStrip } from '../utils/canvas/stripGenerator';
-import { STRIP_BG_COLORS, PNG_FRAMES } from '../utils/constants/frames'; // <-- IMPORT PNG_FRAMES
+import { STRIP_BG_COLORS } from '../utils/constants/frames';
 
 interface UseDownloadReturn {
   downloadStrip: (photos: PhotoData[], stripBgColor?: string, pngFrame?: string, filename?: string) => Promise<{ success: boolean; error?: string }>;
@@ -12,7 +12,7 @@ export const useDownload = (): UseDownloadReturn => {
   const downloadStrip = useCallback(async (
     photos: PhotoData[],
     stripBgColor: string = 'white',
-    pngFrame: string = 'none',    // <-- TAMBAH PARAMETER
+    pngFrame: string = 'none',
     filename?: string
   ): Promise<{ success: boolean; error?: string }> => {
     if (photos.length === 0) {
@@ -24,27 +24,27 @@ export const useDownload = (): UseDownloadReturn => {
       const selectedBg = STRIP_BG_COLORS.find(c => c.id === stripBgColor);
       const bgHexColor = selectedBg?.color || '#ffffff';
 
-      // Generate strip dengan options
+      // Generate strip dengan options Ultra HD (1920 x 4240 px, 300 DPI)
       const dataUrl = await generatePhotoStrip(photos, {
-        photoWidth: 800,
-        photoHeight: 600,
-        borderLeft: 80,
-        borderRight: 80,
-        borderTop: 80,
-        borderBottom: 180,
-        gapBetweenPhotos: 30,
+        photoWidth: 1600,
+        photoHeight: 1200,
+        borderLeft: 160,
+        borderRight: 160,
+        borderTop: 160,
+        borderBottom: 360,
+        gapBetweenPhotos: 60,
         backgroundColor: bgHexColor,
         watermarkText: 'K37',
         showCopyright: true,
         copyrightYear: 2026,
-        pngFrameId: pngFrame        // <-- KIRIM PNG FRAME KE GENERATOR
+        pngFrameId: pngFrame
       });
 
       if (!dataUrl) {
         return { success: false, error: 'Gagal generate strip' };
       }
 
-      // Format nama file (tambah nama frame kalau bukan 'none')
+      // Format nama file: K37 Frame-DDMMYYYY-HHMMSS.png
       const today = new Date();
       const day = today.getDate().toString().padStart(2, '0');
       const month = (today.getMonth() + 1).toString().padStart(2, '0');
@@ -53,20 +53,24 @@ export const useDownload = (): UseDownloadReturn => {
       const minutes = today.getMinutes().toString().padStart(2, '0');
       const seconds = today.getSeconds().toString().padStart(2, '0');
 
-      // Cari nama frame untuk filename
-      const frameName = pngFrame !== 'none' 
-        ? PNG_FRAMES.find(f => f.id === pngFrame)?.name || ''
-        : '';
+      const defaultFilename = `K37 Frame-${day}${month}${year}-${hours}${minutes}${seconds}.png`;
       
-      const baseFilename = `K37 Frame${frameName ? ` - ${frameName}` : ''}`;
-      const defaultFilename = `${baseFilename}-${day}${month}${year}-${hours}${minutes}${seconds}.png`;
-      
+      // Gunakan Blob ObjectURL alih-alih dataUrl mentah 20MB untuk mencegah OOM crash di mobile browser
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+
       const link = document.createElement('a');
       link.download = filename || defaultFilename;
-      link.href = dataUrl;
+      link.href = objectUrl;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+
+      // Bersihkan URL object dari memori browser setelah unduhan dimulai
+      setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 2000);
 
       return { success: true };
       
@@ -81,12 +85,26 @@ export const useDownload = (): UseDownloadReturn => {
     filename: string = `photostrip-${Date.now()}.png`
   ): { success: boolean; error?: string } => {
     try {
-      const link = document.createElement('a');
-      link.download = filename;
-      link.href = photo.dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      fetch(photo.dataUrl)
+        .then(res => res.blob())
+        .then(blob => {
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = objectUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 2000);
+        })
+        .catch(() => {
+          const link = document.createElement('a');
+          link.download = filename;
+          link.href = photo.dataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
       return { success: true };
     } catch (error) {
       console.error('Gagal download single photo:', error);

@@ -10,9 +10,9 @@ export interface PhotoData {
 }
 
 interface UsePhotoCaptureReturn {
-  photos: PhotoData[];
-  capturePhoto: (videoElement: HTMLVideoElement, filter?: string, stripBgColor?: string, pngFrame?: string) => Promise<string | null>;
-  removePhoto: (id: string) => void;
+  photos: (PhotoData | null)[];
+  capturePhoto: (videoElement: HTMLVideoElement, filter?: string, stripBgColor?: string, pngFrame?: string, targetIndex?: number) => Promise<string | null>;
+  removePhoto: (idOrIndex: string | number) => void;
   clearPhotos: () => void;
   maxPhotos: number;
   setMaxPhotos: (max: number) => void;
@@ -21,18 +21,19 @@ interface UsePhotoCaptureReturn {
   setSelectedFilter: (filter: string) => void;
   selectedStripBgColor: string;
   setSelectedStripBgColor: (color: string) => void;
-  selectedPngFrame: string; // <-- TAMBAH
-  setSelectedPngFrame: (frame: string) => void; // <-- TAMBAH
+  selectedPngFrame: string;
+  setSelectedPngFrame: (frame: string) => void;
+  nextAvailableSlot: number;
 }
 
 export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureReturn => {
-  const [photos, setPhotos] = useState<PhotoData[]>([]);
   const [maxPhotos, setMaxPhotos] = useState<number>(initialMaxPhotos);
+  const [photos, setPhotos] = useState<(PhotoData | null)[]>(() => Array(initialMaxPhotos).fill(null));
 
   // State untuk filter & background strip
   const [selectedFilter, setSelectedFilter] = useState<string>('none');
   const [selectedStripBgColor, setSelectedStripBgColor] = useState<string>('white');
-  const [selectedPngFrame, setSelectedPngFrame] = useState<string>('none'); // <-- TAMBAH
+  const [selectedPngFrame, setSelectedPngFrame] = useState<string>('none');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -46,6 +47,9 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     return { canvas: canvasRef.current, ctx: ctxRef.current };
   }, []);
 
+  // Cari slot kosong pertama
+  const nextAvailableSlot = photos.findIndex(p => p === null);
+
   // Fungsi apply filter ke canvas
   const applyFilterToCanvas = useCallback((
     ctx: CanvasRenderingContext2D,
@@ -57,21 +61,44 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     const data = imageData.data;
 
     switch (filter) {
+      case 'retro-film':
       case 'sepia':
+        // 90s Film / Analog Retro: contrast 1.22, saturation 0.85, brightness 1.05, subtle sepia 0.18
         for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
+          let r = data[i], g = data[i + 1], b = data[i + 2];
+          
+          // Sepia tint halus (0.18)
+          const tr = (0.393 * r) + (0.769 * g) + (0.189 * b);
+          const tg = (0.349 * r) + (0.686 * g) + (0.168 * b);
+          const tb = (0.272 * r) + (0.534 * g) + (0.131 * b);
+          r = r * 0.82 + tr * 0.18;
+          g = g * 0.82 + tg * 0.18;
+          b = b * 0.82 + tb * 0.18;
 
-          data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
-          data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
-          data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+          // Saturation 0.85 (faded film)
+          const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          r = gray + (r - gray) * 0.85;
+          g = gray + (g - gray) * 0.85;
+          b = gray + (b - gray) * 0.85;
+
+          // Contrast 1.22
+          r = (r - 128) * 1.22 + 128;
+          g = (g - 128) * 1.22 + 128;
+          b = (b - 128) * 1.22 + 128;
+
+          // Brightness 1.05
+          r *= 1.05;
+          g *= 1.05;
+          b *= 1.05;
+
+          data[i]     = Math.min(255, Math.max(0, r));
+          data[i + 1] = Math.min(255, Math.max(0, g));
+          data[i + 2] = Math.min(255, Math.max(0, b));
         }
         break;
 
       case 'grayscale':
         for (let i = 0; i < data.length; i += 4) {
-          // Luminance formula (lebih natural dan kontras dari sekadar rata-rata)
           const lum = (data[i] * 0.299) + (data[i + 1] * 0.587) + (data[i + 2] * 0.114);
           data[i] = lum;
           data[i + 1] = lum;
@@ -79,36 +106,32 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
         }
         break;
 
+      case 'haru-film':
       case 'vintage':
+        // Haru Film: Korean clean cool-undertone, brightness 1.12, contrast 1.06, saturation 1.08
         for (let i = 0; i < data.length; i += 4) {
           let r = data[i], g = data[i + 1], b = data[i + 2];
         
-          // 1. Efek Sepia (0.5)
-          // Rumus standar Sepia dikombinasikan dengan warna asli (lerp 50%)
-          let tr = (0.393 * r) + (0.769 * g) + (0.189 * b);
-          let tg = (0.349 * r) + (0.686 * g) + (0.168 * b);
-          let tb = (0.272 * r) + (0.534 * g) + (0.131 * b);
-          
-          r = r * 0.5 + tr * 0.5;
-          g = g * 0.5 + tg * 0.5;
-          b = b * 0.5 + tb * 0.5;
+          // Cool undertone tint: subtle blue lift
+          b = Math.min(255, b * 1.06 + 4);
+          r = r * 0.98;
+
+          // Saturation 1.08
+          const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          r = gray + (r - gray) * 1.08;
+          g = gray + (g - gray) * 1.08;
+          b = gray + (b - gray) * 1.08;
+
+          // Contrast 1.06
+          r = (r - 128) * 1.06 + 128;
+          g = (g - 128) * 1.06 + 128;
+          b = (b - 128) * 1.06 + 128;
+
+          // Brightness 1.12
+          r *= 1.12;
+          g *= 1.12;
+          b *= 1.12;
         
-          // 2. Contrast (1.2)
-          // Rumus kontras yang benar: factor = (259 * (contrast + 255)) / (255 * (259 - contrast))
-          // Untuk CSS 1.2, nilai 'contrast' di rumus ini adalah (1.2 - 1) * 255 = 51
-          let contrastVal = 51; 
-          let factor = (259 * (contrastVal + 255)) / (255 * (259 - contrastVal));
-          
-          r = (r - 128) * factor + 128;
-          g = (g - 128) * factor + 128;
-          b = (b - 128) * factor + 128;
-        
-          // 3. Brightness (0.9)
-          r *= 0.9; 
-          g *= 0.9; 
-          b *= 0.9;
-        
-          // Final Clamping (Memastikan angka di range 0-255)
           data[i]     = Math.min(255, Math.max(0, r));
           data[i + 1] = Math.min(255, Math.max(0, g));
           data[i + 2] = Math.min(255, Math.max(0, b));
@@ -117,17 +140,17 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
 
       case 'cool':
         for (let i = 0; i < data.length; i += 4) {
-          data[i] = Math.min(255, data[i] * 0.9);     // R dikurangi
-          data[i + 1] = Math.min(255, data[i + 1]);  // G tetap
-          data[i + 2] = Math.min(255, data[i + 2] * 1.3); // B ditambah
+          data[i] = Math.min(255, data[i] * 0.9);
+          data[i + 1] = Math.min(255, data[i + 1]);
+          data[i + 2] = Math.min(255, data[i + 2] * 1.3);
         }
         break;
 
       case 'warm':
         for (let i = 0; i < data.length; i += 4) {
-          data[i] = Math.min(255, data[i] * 1.3);     // R ditambah
-          data[i + 1] = Math.min(255, data[i + 1]);  // G tetap
-          data[i + 2] = Math.min(255, data[i + 2] * 0.9); // B dikurangi
+          data[i] = Math.min(255, data[i] * 1.3);
+          data[i + 1] = Math.min(255, data[i + 1]);
+          data[i + 2] = Math.min(255, data[i + 2] * 0.9);
         }
         break;
 
@@ -145,46 +168,26 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
         break;
 
       case 'dreamy':
-        // Pre-calculate constants untuk Hue Rotate (5 derajat)
-        const angle = 5 * Math.PI / 180;
-        const sinA = Math.sin(angle);
-        const cosA = Math.cos(angle);
-            
-        // Matriks Hue Rotation (formula standar)
-        const m1 = 0.213 + cosA * 0.787 - sinA * 0.213;
-        const m2 = 0.715 - cosA * 0.715 - sinA * 0.715;
-        const m3 = 0.072 - cosA * 0.072 + sinA * 0.928;
-        const m4 = 0.213 - cosA * 0.213 + sinA * 0.143;
-        const m5 = 0.715 + cosA * 0.285 + sinA * 0.140;
-        const m6 = 0.072 - cosA * 0.072 - sinA * 0.283;
-        const m7 = 0.213 - cosA * 0.213 - sinA * 0.787;
-        const m8 = 0.715 - cosA * 0.715 + sinA * 0.715;
-        const m9 = 0.072 + cosA * 0.928 + sinA * 0.072;
-            
-        const saturation = 1.1;
-        const brightness = 1.3;
-            
+        // Korean Soft Glow: brightness 1.15, contrast 0.96, saturation 1.10 (kulit glowing, tajam tanpa blur)
         for (let i = 0; i < data.length; i += 4) {
           let r = data[i], g = data[i + 1], b = data[i + 2];
         
-          // --- 1. HUE ROTATE (5deg) ---
-          let hr = r * m1 + g * m2 + b * m3;
-          let hg = r * m4 + g * m5 + b * m6;
-          let hb = r * m7 + g * m8 + b * m9;
+          // Saturation 1.10
+          const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          r = gray + (r - gray) * 1.10;
+          g = gray + (g - gray) * 1.10;
+          b = gray + (b - gray) * 1.10;
+
+          // Contrast 0.96 (lembut)
+          r = (r - 128) * 0.96 + 128;
+          g = (g - 128) * 0.96 + 128;
+          b = (b - 128) * 0.96 + 128;
+
+          // Brightness 1.15 (glowing)
+          r *= 1.15;
+          g *= 1.15;
+          b *= 1.15;
         
-          // --- 2. SATURATE (1.1) ---
-          // Gunakan bobot luminance standar agar tidak "pink" atau "lebay"
-          const gray = 0.2126 * hr + 0.7152 * hg + 0.0722 * hb;
-          r = gray + (hr - gray) * saturation;
-          g = gray + (hg - gray) * saturation;
-          b = gray + (hb - gray) * saturation;
-        
-          // --- 3. BRIGHTNESS (1.3) ---
-          r *= brightness;
-          g *= brightness;
-          b *= brightness;
-        
-          // Final Clamping
           data[i]     = Math.min(255, Math.max(0, r));
           data[i + 1] = Math.min(255, Math.max(0, g));
           data[i + 2] = Math.min(255, Math.max(0, b));
@@ -204,7 +207,8 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     videoElement: HTMLVideoElement,
     filter?: string,
     stripBgColor?: string,
-    pngFrame?: string // <-- TAMBAH PARAMETER
+    pngFrame?: string,
+    targetIndex?: number
   ): Promise<string | null> => {
     if (!videoElement || !videoElement.videoWidth) {
       console.error('Video element tidak valid');
@@ -218,29 +222,55 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
         return null;
       }
 
-      const width = videoElement.videoWidth;
-      const height = videoElement.videoHeight;
-      canvas.width = width;
-      canvas.height = height;
+      const vWidth = videoElement.videoWidth;
+      const vHeight = videoElement.videoHeight;
 
-      // Gambar video
+      // Target aspect ratio 4:3 (standar slot photobooth 800 x 600)
+      const targetRatio = 4 / 3;
+      const sourceRatio = vWidth / vHeight;
+
+      let sx = 0;
+      let sy = 0;
+      let sWidth = vWidth;
+      let sHeight = vHeight;
+
+      if (sourceRatio > targetRatio + 0.001) {
+        // Video lebih lebar (misal 16:9 widescreen) -> ambil area tengah secara horizontal
+        sWidth = vHeight * targetRatio;
+        sx = (vWidth - sWidth) / 2;
+      } else if (sourceRatio < targetRatio - 0.001) {
+        // Video lebih tinggi/portrait (kamera HP vertikal) -> ambil area tengah secara vertikal
+        sHeight = vWidth / targetRatio;
+        sy = (vHeight - sHeight) / 2;
+      }
+
+      // Ukuran canvas: pertahankan ketajaman asli sensor kamera HD (min 1600x1200 untuk slot Ultra HD)
+      const outWidth = Math.max(1600, Math.round(sWidth));
+      const outHeight = Math.round(outWidth / targetRatio);
+
+      canvas.width = outWidth;
+      canvas.height = outHeight;
+
+      // Gambar video (mirroring) dengan center-crop proporsional
       ctx.save();
-      ctx.translate(width, 0);
+      ctx.translate(outWidth, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(videoElement, 0, 0, width, height);
+      ctx.drawImage(
+        videoElement,
+        sx, sy, sWidth, sHeight,
+        0, 0, outWidth, outHeight
+      );
       ctx.restore();
 
       // Apply filter
       const activeFilter = filter !== undefined ? filter : selectedFilter;
       if (activeFilter !== 'none') {
-        applyFilterToCanvas(ctx, width, height, activeFilter);
+        applyFilterToCanvas(ctx, outWidth, outHeight, activeFilter);
       }
 
       const dataUrl = canvas.toDataURL('image/png');
 
-      // Simpan warna background strip (bukan di canvas, tapi di data photo)
       const activeStripBgColor = stripBgColor !== undefined ? stripBgColor : selectedStripBgColor;
-
       const activePngFrame = pngFrame !== undefined ? pngFrame : selectedPngFrame;
 
       const newPhoto: PhotoData = {
@@ -249,15 +279,27 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
         timestamp: Date.now(),
         filter: activeFilter,
         stripBgColor: activeStripBgColor,
-        pngFrame: activePngFrame // <-- TAMBAH
+        pngFrame: activePngFrame
       };
 
       setPhotos(prev => {
-        const updated = [newPhoto, ...prev];
-        if (updated.length > maxPhotos) {
-          return updated.slice(0, maxPhotos);
+        const next = [...prev];
+        // Tentukan slot mana yang diisi
+        let slotToFill = -1;
+        if (targetIndex !== undefined && targetIndex >= 0 && targetIndex < maxPhotos) {
+          slotToFill = targetIndex;
+        } else {
+          // Cari slot kosong pertama
+          slotToFill = next.findIndex(p => p === null);
         }
-        return updated;
+
+        if (slotToFill !== -1) {
+          next[slotToFill] = newPhoto;
+        } else {
+          // Jika penuh dan tidak spesifik, ganti slot terakhir
+          next[maxPhotos - 1] = newPhoto;
+        }
+        return next;
       });
 
       return dataUrl;
@@ -265,15 +307,26 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
       console.error('Gagal capture foto:', error);
       return null;
     }
-  }, [initCanvas, applyFilterToCanvas, maxPhotos, selectedFilter, selectedStripBgColor]);
+  }, [initCanvas, applyFilterToCanvas, maxPhotos, selectedFilter, selectedStripBgColor, selectedPngFrame]);
 
-  const removePhoto = useCallback((id: string) => {
-    setPhotos(prev => prev.filter(photo => photo.id !== id));
+  // Hapus foto di slot tertentu tanpa menggeser slot lain
+  const removePhoto = useCallback((idOrIndex: string | number) => {
+    setPhotos(prev => {
+      return prev.map((photo, index) => {
+        if (typeof idOrIndex === 'number' && index === idOrIndex) {
+          return null;
+        }
+        if (photo && photo.id === idOrIndex) {
+          return null;
+        }
+        return photo;
+      });
+    });
   }, []);
 
   const clearPhotos = useCallback(() => {
-    setPhotos([]);
-  }, []);
+    setPhotos(Array(maxPhotos).fill(null));
+  }, [maxPhotos]);
 
   return {
     photos,
@@ -287,8 +340,9 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     setSelectedFilter,
     selectedStripBgColor,
     setSelectedStripBgColor,
-    selectedPngFrame, // <-- TAMBAH
-    setSelectedPngFrame // <-- TAMBAH
+    selectedPngFrame,
+    setSelectedPngFrame,
+    nextAvailableSlot
   };
 };
 

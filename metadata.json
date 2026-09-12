@@ -1,0 +1,6 @@
+{
+  "name": "K37 Frame Booth",
+  "description": "A responsive photobooth web application with custom filters, anime-themed frames, interactive countdown, and instant photo strip generator.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
