@@ -1,12 +1,12 @@
 export interface FilterOption {
   id: string;
   name: string;
-  cssFilter: string;
+  cssFilter: string; // untuk preview di video
   description?: string;
 }
 
 export const FILTERS: FilterOption[] = [
-  // Baris 1
+  // Baris 1 (4 filter)
   {
     id: 'none',
     name: 'Normal',
@@ -32,7 +32,7 @@ export const FILTERS: FilterOption[] = [
     description: 'Nuansa kekuningan'
   },
   
-  // Baris 2
+  // Baris 2 (4 filter)
   {
     id: 'haru-film',
     name: 'Haru Film',
@@ -59,4 +59,5 @@ export const FILTERS: FilterOption[] = [
   },
 ];
 
+// Default filter
 export const DEFAULT_FILTER = 'none';

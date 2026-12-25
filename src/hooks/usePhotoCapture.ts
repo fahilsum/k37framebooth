@@ -1,4 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
+import {
+  FaceEffectsConfig,
+  hasAnyMakeup,
+} from '../utils/constants/arEffects';
+import {
+  NormalizedPoint,
+  computeFaceMetrics,
+} from '../utils/ar/faceGeometry';
+import {
+  drawAccessoryLayer,
+  drawMakeupLayer,
+} from '../utils/ar/faceEffectsRenderer';
 
 export interface PhotoData {
   id: string;
@@ -11,7 +23,23 @@ export interface PhotoData {
 
 interface UsePhotoCaptureReturn {
   photos: (PhotoData | null)[];
-  capturePhoto: (videoElement: HTMLVideoElement, filter?: string, stripBgColor?: string, pngFrame?: string, targetIndex?: number) => Promise<string | null>;
+  capturePhoto: (
+    videoElement: HTMLVideoElement,
+    filter?: string,
+    stripBgColor?: string,
+    pngFrame?: string,
+    targetIndex?: number,
+    isMirrored?: boolean,
+    faceEffects?: FaceEffectsConfig,
+    facesLandmarks?: NormalizedPoint[][]
+  ) => Promise<string | null>;
+  capturePhotoFromFile: (
+    file: File,
+    filter?: string,
+    stripBgColor?: string,
+    pngFrame?: string,
+    targetIndex?: number
+  ) => Promise<string | null>;
   removePhoto: (idOrIndex: string | number) => void;
   clearPhotos: () => void;
   maxPhotos: number;
@@ -208,7 +236,10 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     filter?: string,
     stripBgColor?: string,
     pngFrame?: string,
-    targetIndex?: number
+    targetIndex?: number,
+    isMirrored: boolean = true,
+    faceEffects?: FaceEffectsConfig,
+    facesLandmarks?: NormalizedPoint[][]
   ): Promise<string | null> => {
     if (!videoElement || !videoElement.videoWidth) {
       console.error('Video element tidak valid');
@@ -251,10 +282,12 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
       canvas.width = outWidth;
       canvas.height = outHeight;
 
-      // Gambar video (mirroring) dengan center-crop proporsional
+      // Gambar video dengan center-crop proporsional dan sinkronisasi mirror
       ctx.save();
-      ctx.translate(outWidth, 0);
-      ctx.scale(-1, 1);
+      if (isMirrored) {
+        ctx.translate(outWidth, 0);
+        ctx.scale(-1, 1);
+      }
       ctx.drawImage(
         videoElement,
         sx, sy, sWidth, sHeight,
@@ -262,10 +295,34 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
       );
       ctx.restore();
 
-      // Apply filter
+      // Gambar makeup ringan sebelum filter warna agar blush & lip tint menyatu alami
+      const metricsList =
+        faceEffects && facesLandmarks && facesLandmarks.length > 0
+          ? facesLandmarks
+              .map((lm) =>
+                computeFaceMetrics(lm, vWidth, vHeight, outWidth, outHeight, isMirrored)
+              )
+              .filter((m): m is NonNullable<typeof m> => m !== null)
+          : [];
+
+      if (faceEffects && hasAnyMakeup(faceEffects.makeup) && metricsList.length > 0) {
+        for (const metrics of metricsList) {
+          drawMakeupLayer(ctx, metrics, faceEffects.makeup);
+        }
+      }
+
+      // Apply filter warna
       const activeFilter = filter !== undefined ? filter : selectedFilter;
       if (activeFilter !== 'none') {
         applyFilterToCanvas(ctx, outWidth, outHeight, activeFilter);
+      }
+
+      // Gambar aksesori 2D lucu di atas filter agar tetap tajam dan cerah
+      if (faceEffects && faceEffects.accessory !== 'none' && metricsList.length > 0) {
+        const now = Date.now();
+        for (const metrics of metricsList) {
+          drawAccessoryLayer(ctx, metrics, faceEffects.accessory, now);
+        }
       }
 
       const dataUrl = canvas.toDataURL('image/png');
@@ -309,6 +366,98 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
     }
   }, [initCanvas, applyFilterToCanvas, maxPhotos, selectedFilter, selectedStripBgColor, selectedPngFrame]);
 
+  // Alternatif unggah foto dari file lokal saat kamera tidak tersedia atau izin ditolak
+  const capturePhotoFromFile = useCallback(async (
+    file: File,
+    filter?: string,
+    stripBgColor?: string,
+    pngFrame?: string,
+    targetIndex?: number
+  ): Promise<string | null> => {
+    if (!file || !file.type.startsWith('image/')) {
+      return null;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Gagal memuat gambar'));
+        image.src = objectUrl;
+      });
+
+      const { canvas, ctx } = initCanvas();
+      if (!canvas || !ctx) return null;
+
+      const imgWidth = img.naturalWidth || img.width;
+      const imgHeight = img.naturalHeight || img.height;
+      const targetRatio = 4 / 3;
+      const sourceRatio = imgWidth / imgHeight;
+
+      let sx = 0;
+      let sy = 0;
+      let sWidth = imgWidth;
+      let sHeight = imgHeight;
+
+      if (sourceRatio > targetRatio + 0.001) {
+        sWidth = imgHeight * targetRatio;
+        sx = (imgWidth - sWidth) / 2;
+      } else if (sourceRatio < targetRatio - 0.001) {
+        sHeight = imgWidth / targetRatio;
+        sy = (imgHeight - sHeight) / 2;
+      }
+
+      const outWidth = 1600;
+      const outHeight = 1200;
+      canvas.width = outWidth;
+      canvas.height = outHeight;
+
+      ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, outWidth, outHeight);
+
+      const activeFilter = filter !== undefined ? filter : selectedFilter;
+      if (activeFilter !== 'none') {
+        applyFilterToCanvas(ctx, outWidth, outHeight, activeFilter);
+      }
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const activeStripBgColor = stripBgColor !== undefined ? stripBgColor : selectedStripBgColor;
+      const activePngFrame = pngFrame !== undefined ? pngFrame : selectedPngFrame;
+
+      const newPhoto: PhotoData = {
+        id: `photo_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        dataUrl,
+        timestamp: Date.now(),
+        filter: activeFilter,
+        stripBgColor: activeStripBgColor,
+        pngFrame: activePngFrame,
+      };
+
+      setPhotos(prev => {
+        const next = [...prev];
+        let slotToFill = -1;
+        if (targetIndex !== undefined && targetIndex >= 0 && targetIndex < maxPhotos) {
+          slotToFill = targetIndex;
+        } else {
+          slotToFill = next.findIndex(p => p === null);
+        }
+
+        if (slotToFill !== -1) {
+          next[slotToFill] = newPhoto;
+        } else {
+          next[maxPhotos - 1] = newPhoto;
+        }
+        return next;
+      });
+
+      return dataUrl;
+    } catch {
+      return null;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }, [initCanvas, applyFilterToCanvas, maxPhotos, selectedFilter, selectedStripBgColor, selectedPngFrame]);
+
   // Hapus foto di slot tertentu tanpa menggeser slot lain
   const removePhoto = useCallback((idOrIndex: string | number) => {
     setPhotos(prev => {
@@ -331,6 +480,7 @@ export const usePhotoCapture = (initialMaxPhotos: number = 3): UsePhotoCaptureRe
   return {
     photos,
     capturePhoto,
+    capturePhotoFromFile,
     removePhoto,
     clearPhotos,
     maxPhotos,

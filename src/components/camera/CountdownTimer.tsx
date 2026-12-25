@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 
 interface CountdownTimerProps {
-  duration?: number; // dalam detik, default 3
+  duration?: number;
   onComplete: () => void;
   onCancel?: () => void;
 }
@@ -9,60 +10,73 @@ interface CountdownTimerProps {
 export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   duration = 3,
   onComplete,
-  onCancel
+  onCancel,
 }) => {
   const [count, setCount] = useState(duration);
   const onCompleteRef = React.useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const onCancelRef = React.useRef(onCancel);
+  onCancelRef.current = onCancel;
+
   useEffect(() => {
-    // Jika count sudah 0, selesai
+    setCount(duration);
+  }, [duration]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCancelRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
     if (count === 0) {
       onCompleteRef.current();
       return;
     }
 
-    // Timer countdown dengan interval tepat 1000ms tanpa terganggu re-render parent
     const timer = setTimeout(() => {
-      setCount(prev => prev - 1);
+      setCount((prev) => prev - 1);
     }, 1000);
 
-    // Cleanup timer
     return () => clearTimeout(timer);
   }, [count]);
 
-  // Handle cancel (klik di luar area)
   const handleCancel = () => {
-    if (onCancel) {
-      onCancel();
-    }
+    onCancel?.();
   };
 
   return (
-    <div 
-      className="absolute inset-0 flex flex-col items-center justify-center z-30 bg-black/50 backdrop-blur-sm"
+    <div
+      className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-studio-ink/45 backdrop-blur-[2px] select-none"
       onClick={handleCancel}
     >
-      {/* Animasi countdown */}
-      <div 
-        className="relative z-40 text-center px-4 select-none"
+      <div
+        className="text-center px-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="text-7xl md:text-9xl font-black text-white animate-pulse drop-shadow-2xl font-mono leading-none">
+        <div
+          key={count}
+          className="font-mono tabular-nums text-8xl md:text-9xl font-bold text-white leading-none drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] animate-countdown-pop"
+        >
           {count}
         </div>
-        <p className="text-white/90 text-sm md:text-lg mt-3 md:mt-4 font-semibold tracking-wide drop-shadow">
-          Siap? Ekspresi terbaik, ya!
+        <p className="mt-4 text-sm md:text-base font-medium text-white drop-shadow">
+          {count === 1 ? 'Senyum sekarang!' : 'Siapkan ekspresi terbaik Anda'}
         </p>
       </div>
 
-      {/* Tombol batal */}
       <button
         type="button"
         onClick={handleCancel}
-        className="mt-3 md:mt-5 bg-white/20 hover:bg-white/30 text-white text-xs md:text-sm px-5 py-1.5 md:px-6 md:py-2 rounded-full backdrop-blur-md transition shadow-md border border-white/25 z-40 cursor-pointer"
+        className="mt-6 inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl bg-studio-surface/95 hover:bg-studio-surface text-studio-ink text-xs sm:text-sm font-semibold shadow-studio transition-colors duration-150 cursor-pointer whitespace-nowrap"
       >
-        Batal
+        <X className="w-4 h-4" />
+        <span>Batalkan</span>
       </button>
     </div>
   );

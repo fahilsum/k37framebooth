@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Ban, Check } from 'lucide-react';
 import { STRIP_BG_COLORS, PNG_FRAMES } from '../../utils/constants/frames';
 
 interface FrameSelectorProps {
@@ -6,120 +7,149 @@ interface FrameSelectorProps {
   onSelectBgColor: (colorId: string) => void;
   selectedPngFrame: string;
   onSelectPngFrame: (frameId: string) => void;
+  activeMode?: 'paper' | 'frame';
 }
+
+const DARK_BG_IDS = new Set([
+  'dark-navy',
+  'classic-maroon',
+  'deep-black',
+  'mocha-brown',
+]);
 
 export const FrameSelector: React.FC<FrameSelectorProps> = ({
   selectedBgColor,
   onSelectBgColor,
   selectedPngFrame,
-  onSelectPngFrame
+  onSelectPngFrame,
+  activeMode,
 }) => {
-  const [mode, setMode] = useState<'bg' | 'sticker'>('bg'); // <-- SWITCH STATE
+  const [internalMode, setInternalMode] = useState<'paper' | 'frame'>('paper');
+  const mode = activeMode ?? internalMode;
 
   return (
-    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
-      
-      {/* Switch Button - 2 Mode Bersebelahan */}
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => setMode('bg')}
-          className={`
-            flex-1 py-2 px-3 rounded-xl text-sm font-medium transition-all
-            ${mode === 'bg' 
-              ? 'bg-purple-500 text-white ring-2 ring-white/50' 
-              : 'bg-white/20 text-white/80 hover:bg-white/30'}
-          `}
-        >
-          <span className="flex items-center justify-center gap-2">
-            <span>🎨</span> Warna Background
-          </span>
-        </button>
-        
-        <button
-          onClick={() => setMode('sticker')}
-          className={`
-            flex-1 py-2 px-3 rounded-xl text-sm font-medium transition-all
-            ${mode === 'sticker' 
-              ? 'bg-purple-500 text-white ring-2 ring-white/50' 
-              : 'bg-white/20 text-white/80 hover:bg-white/30'}
-          `}
-        >
-          <span className="flex items-center justify-center gap-2">
-            <span>🖼️</span> Stiker Frame
-          </span>
-        </button>
-      </div>
+    <div>
+      {!activeMode && (
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-studio-muted mb-4">
+          <button
+            type="button"
+            onClick={() => setInternalMode('paper')}
+            className={`px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              mode === 'paper'
+                ? 'bg-studio-surface text-studio-ink shadow-sm'
+                : 'text-studio-subtle hover:text-studio-ink'
+            }`}
+          >
+            Warna Kertas
+          </button>
+          <button
+            type="button"
+            onClick={() => setInternalMode('frame')}
+            className={`px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              mode === 'frame'
+                ? 'bg-studio-surface text-studio-ink shadow-sm'
+                : 'text-studio-subtle hover:text-studio-ink'
+            }`}
+          >
+            Stiker Frame
+          </button>
+        </div>
+      )}
 
-      {/* Konten Berdasarkan Mode yang Dipilih */}
-      {mode === 'bg' ? (
-        /* Section Warna Background */
+      {mode === 'paper' ? (
         <div>
-          <p className="text-white/70 text-xs mb-2">Pilih warna kertas:</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {STRIP_BG_COLORS.map((color) => (
-              <button
-                key={color.id}
-                onClick={() => onSelectBgColor(color.id)}
-                className={`
-                  p-2 md:p-3 h-12 md:h-16 rounded-lg transition-all flex flex-col items-center justify-center
-                  border border-black/10
-                  ${selectedBgColor === color.id 
-                    ? 'ring-2 ring-white scale-105 shadow-lg' 
-                    : 'hover:scale-105 hover:ring-2 hover:ring-white/50'}
-                `}
-                style={{ backgroundColor: color.color }}
-                title={color.name}
-              >
-                <span 
-                  className="text-[8px] md:text-[10px] font-medium mt-1 text-center leading-tight"
-                  style={{ 
-                    color: ['dark-navy', 'classic-maroon', 'deep-black', 'mocha-brown'].includes(color.id) 
-                      ? 'white' 
-                      : '#1f2937' 
-                  }}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            {STRIP_BG_COLORS.map((color) => {
+              const isSelected = selectedBgColor === color.id;
+              const isDark = DARK_BG_IDS.has(color.id);
+
+              return (
+                <button
+                  key={color.id}
+                  type="button"
+                  onClick={() => onSelectBgColor(color.id)}
+                  aria-pressed={isSelected}
+                  className={`group flex items-center gap-2.5 p-2.5 min-h-[52px] rounded-2xl border text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shutter ${
+                    isSelected
+                      ? 'border-shutter bg-shutter-soft/75 shadow-sm'
+                      : 'border-studio-border bg-studio-surface hover:border-studio-ink/25 hover:bg-studio-canvas'
+                  }`}
+                  title={color.name}
                 >
-                  {color.name}
-                </span>
-              </button>
-            ))}
+                  <span
+                    className="w-7 h-7 rounded-xl border border-black/15 flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: color.color }}
+                  >
+                    {isSelected && (
+                      <Check
+                        className={`w-3.5 h-3.5 stroke-[2.75] ${
+                          isDark ? 'text-white' : 'text-studio-ink'
+                        }`}
+                      />
+                    )}
+                  </span>
+                  <span className="text-xs font-semibold text-studio-ink truncate">
+                    {color.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+          <p className="mt-4 pt-3.5 border-t border-studio-border text-xs text-studio-subtle">
+            Warna teks tanggal dan watermark di bawah strip akan otomatis menyesuaikan agar tetap terbaca jelas.
+          </p>
         </div>
       ) : (
-        /* Section Stiker Frame */
         <div>
-          <p className="text-white/70 text-xs mb-2">Pilih hiasan stiker:</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {PNG_FRAMES.map((frame) => (
-              <button
-                key={frame.id}
-                onClick={() => onSelectPngFrame(frame.id)}
-                className={`
-                  p-2 rounded-lg transition-all flex flex-col items-center
-                  ${selectedPngFrame === frame.id 
-                    ? 'ring-2 ring-purple-400 scale-105 shadow-lg bg-white/20' 
-                    : 'hover:scale-105 hover:ring-2 hover:ring-white/30 bg-white/5'}
-                `}
-                title={frame.name}
-              >
-                {frame.file ? (
-                  <div className="w-full aspect-[2/3] md:aspect-[3/4] rounded-md overflow-hidden bg-white/10 mb-1 p-1 flex items-center justify-center">
-                    <img 
-                      src={frame.file} 
-                      alt={frame.name}
-                      className="w-full h-full object-contain opacity-90 drop-shadow-md"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-full aspect-[2/3] md:aspect-[3/4] rounded-md bg-white/10 mb-1 flex items-center justify-center">
-                    <span className="text-2xl">🚫</span>
-                  </div>
-                )}
-                <span className="text-[10px] md:text-xs text-white/80">
-                  {frame.name}
-                </span>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {PNG_FRAMES.map((frame) => {
+              const isSelected = selectedPngFrame === frame.id;
+
+              return (
+                <button
+                  key={frame.id}
+                  type="button"
+                  onClick={() => onSelectPngFrame(frame.id)}
+                  aria-pressed={isSelected}
+                  className={`group relative flex flex-col items-center p-2.5 rounded-2xl border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shutter ${
+                    isSelected
+                      ? 'border-shutter bg-shutter-soft/75 shadow-sm'
+                      : 'border-studio-border bg-studio-surface hover:border-studio-ink/25 hover:bg-studio-canvas'
+                  }`}
+                  title={frame.name}
+                >
+                  {isSelected && (
+                    <span className="absolute top-2 right-2 z-10 w-5 h-5 rounded-full bg-shutter text-white flex items-center justify-center shadow-sm">
+                      <Check className="w-3 h-3 stroke-[2.75]" />
+                    </span>
+                  )}
+
+                  {frame.file ? (
+                    <div className="w-full aspect-[3/4] rounded-xl overflow-hidden bg-studio-muted border border-studio-border/80 mb-2 p-1.5 flex items-center justify-center">
+                      <img
+                        src={frame.file}
+                        alt={frame.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain transition-transform duration-150 group-hover:scale-[1.03]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-full aspect-[3/4] rounded-xl bg-studio-muted border border-dashed border-studio-border mb-2 flex flex-col items-center justify-center gap-1.5 text-studio-subtle">
+                      <Ban className="w-6 h-6" />
+                      <span className="text-[11px] font-medium">Polos</span>
+                    </div>
+                  )}
+
+                  <span className="text-xs font-semibold text-studio-ink text-center leading-snug line-clamp-1 w-full">
+                    {frame.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+          <p className="mt-4 pt-3.5 border-t border-studio-border text-xs text-studio-subtle">
+            Stiker frame diterapkan langsung ke pratinjau strip dan dapat diganti kapan saja sebelum mengunduh.
+          </p>
         </div>
       )}
     </div>

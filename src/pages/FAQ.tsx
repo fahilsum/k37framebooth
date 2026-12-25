@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
-import { 
-  HelpCircle, 
-  ChevronDown, 
-  MessageCircle, 
-  ExternalLink,
-  Sparkles
-} from 'lucide-react';
+import { ChevronDown, ExternalLink, MessageCircle } from 'lucide-react';
 import { Header } from '../components/layout/Header';
 import { Footer } from '../components/layout/Footer';
 
@@ -15,135 +9,121 @@ interface FAQItem {
   answer: string;
 }
 
+const FAQ_LIST: FAQItem[] = [
+  {
+    id: 'item-1',
+    question: 'Apakah foto saya disimpan di server?',
+    answer:
+      'Tidak. Semua foto diproses 100% lokal di peramban Anda menggunakan teknologi HTML5 Canvas dan otomatis terhapus saat tab ditutup atau dimuat ulang.',
+  },
+  {
+    id: 'item-4',
+    question: 'Bisakah mengulang pose di satu slot saja tanpa mengulang dari awal?',
+    answer:
+      'Bisa! Arahkan kursor atau ketuk slot foto yang ingin diganti pada pratinjau strip di sebelah kanan, tekan Ulangi, lalu jepret pose baru untuk slot tersebut.',
+  },
+  {
+    id: 'item-6',
+    question: 'Kamera tidak mau menyala atau layar gelap, apa solusinya?',
+    answer:
+      'Pastikan izin kamera sudah diaktifkan pada peramban dan tidak sedang digunakan aplikasi lain, lalu tekan tombol Coba Lagi atau muat ulang halaman.',
+  },
+  {
+    id: 'item-7',
+    question: 'Apakah bisa beralih antara kamera depan dan belakang?',
+    answer:
+      'Bisa. Jika perangkat Anda memiliki lebih dari satu kamera, tombol ganti kamera akan muncul otomatis di sudut kanan bawah jendela kamera.',
+  },
+  {
+    id: 'item-8',
+    question: 'Bisakah saya mengajukan permintaan tema stiker frame baru?',
+    answer:
+      'Tentu saja! Kirimkan ide tema atau konsep bingkai yang Anda inginkan langsung melalui pesan Instagram kami.',
+  },
+];
+
 export const FAQ: React.FC = () => {
-  // Hanya simpan 1 ID pertanyaan yang terbuka (default null / semua tertutup)
-  const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [openItemId, setOpenItemId] = useState<string | null>('item-1');
 
   const toggleItem = (id: string) => {
-    // Jika item yang sama diklik, tutup (null). Jika item lain diklik, ganti ke item tersebut (yang lama otomatis tertutup)
-    setOpenItemId(prev => (prev === id ? null : id));
+    setOpenItemId((prev) => (prev === id ? null : id));
   };
 
-  const faqList: FAQItem[] = [
-    {
-      id: 'item-1',
-      question: 'Apakah foto saya disimpan di server?',
-      answer: 'Tidak. Semua foto diproses 100% lokal di browser Anda dan otomatis terhapus saat tab ditutup atau di-refresh.'
-    },
-    {
-      id: 'item-2',
-      question: 'Apakah hasil photo strip gratis dan ada watermark?',
-      answer: '100% gratis tanpa biaya apa pun dan bebas dari watermark yang mengganggu.'
-    },
-    {
-      id: 'item-3',
-      question: 'Bisakah mengulang pose di satu slot saja tanpa mengulang dari awal?',
-      answer: 'Bisa! Klik kartu foto di slot yang ingin diganti, lalu tekan tombol ambil foto untuk memotret pose baru di slot tersebut.'
-    },
-    {
-      id: 'item-4',
-      question: 'Bagaimana cara mengunduh photo strip?',
-      answer: 'Setelah ketiga slot foto terisi, tombol "Download Photo Strip" akan aktif. Klik tombol tersebut untuk menyimpan file PNG resolusi tinggi.'
-    },
-    {
-      id: 'item-5',
-      question: 'Kamera tidak mau menyala atau layar gelap, apa solusinya?',
-      answer: 'Pastikan Anda telah mengizinkan akses kamera di browser dan kamera tidak sedang digunakan aplikasi lain, lalu muat ulang (refresh) halaman.'
-    },
-    {
-      id: 'item-6',
-      question: 'Apakah bisa beralih antara kamera depan dan belakang?',
-      answer: 'Bisa. Gunakan tombol putar kamera di bawah tampilan video kamera jika perangkat Anda memiliki lebih dari satu kamera.'
-    },
-    {
-      id: 'item-7',
-      question: 'Bisakah saya request stiker frame anime baru?',
-      answer: 'Tentu saja! Kirimkan ide karakter atau konsep bingkai yang Anda inginkan langsung lewat DM Instagram kami.'
-    }
-  ];
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-pink-800 to-red-800 text-white selection:bg-pink-500 selection:text-white">
+    <div className="min-h-screen bg-studio-canvas text-studio-ink flex flex-col">
       <Header />
 
-      {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-4 py-8 md:py-14">
-        <div className="bg-white/10 backdrop-blur-md rounded-2xl md:rounded-3xl p-6 md:p-10 border border-white/20 shadow-2xl">
-          
-          {/* Header FAQ */}
-          <div className="border-b border-white/15 pb-6 mb-8 text-center md:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/20 border border-pink-400/30 text-pink-200 text-xs font-medium mb-3 backdrop-blur-sm">
-              <HelpCircle className="w-3.5 h-3.5 text-pink-300" />
-              <span>Bantuan & Jawaban Singkat</span>
-            </div>
-            <h2 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight mb-2">
-              Frequently Asked Questions
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+        {/* Header FAQ */}
+        <header className="mb-10">
+          <p className="text-xs font-semibold text-shutter mb-2">
+            Bantuan & Informasi
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-studio-ink">
+            Pertanyaan yang Sering Diajukan
+          </h1>
+          <p className="text-sm sm:text-base text-studio-subtle mt-2.5 leading-relaxed">
+            Jawaban singkat seputar penggunaan kamera, kontrol studio, privasi, dan ekspor strip di K37 Frame Booth.
+          </p>
+        </header>
+
+        {/* Accordion Studio Surface */}
+        <section
+          aria-label="Daftar pertanyaan umum"
+          className="bg-studio-surface rounded-3xl border border-studio-border shadow-studio divide-y divide-studio-border overflow-hidden"
+        >
+          {FAQ_LIST.map((item) => {
+            const isOpen = openItemId === item.id;
+            return (
+              <div key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => toggleItem(item.id)}
+                  className="w-full px-6 py-5 text-left flex items-center justify-between gap-4 hover:bg-studio-canvas/70 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-shutter"
+                  aria-expanded={isOpen}
+                >
+                  <span className="text-sm sm:text-base font-semibold text-studio-ink leading-snug">
+                    {item.question}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-studio-subtle shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-shutter' : ''
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="px-6 pb-5 text-sm text-studio-subtle leading-relaxed">
+                    {item.answer}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Kartu Hubungi Kami */}
+        <section className="mt-8 bg-studio-surface rounded-3xl p-6 sm:p-7 border border-studio-border shadow-studio flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-studio-ink">
+              Masih ada pertanyaan atau saran frame?
             </h2>
-            <p className="text-white/75 text-xs md:text-sm">
-              Temukan jawaban cepat seputar penggunaan, privasi, dan fitur di K37 Frame Booth.
+            <p className="text-sm text-studio-subtle mt-1">
+              Sampaikan ide tema bingkai atau masukan fitur langsung lewat Instagram kami.
             </p>
           </div>
 
-          {/* Daftar FAQ Accordion */}
-          <div className="space-y-3">
-            {faqList.map((item) => {
-              const isOpen = openItemId === item.id;
-              return (
-                <div 
-                  key={item.id}
-                  className="bg-white/5 hover:bg-white/[0.08] transition-colors rounded-2xl border border-white/10 overflow-hidden"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleItem(item.id)}
-                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-3 focus:outline-none"
-                    aria-expanded={isOpen}
-                  >
-                    <span className="text-sm md:text-base font-semibold text-white">
-                      {item.question}
-                    </span>
-                    <ChevronDown 
-                      className={`w-4 h-4 text-pink-300 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'transform rotate-180' : ''
-                      }`} 
-                    />
-                  </button>
-                  
-                  {isOpen && (
-                    <div className="px-5 pb-4 pt-1 text-xs md:text-sm text-white/80 border-t border-white/5 leading-relaxed">
-                      {item.answer}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Kartu Hubungi Kami (Instagram) */}
-          <div className="mt-8 p-5 md:p-6 bg-white/10 rounded-2xl border border-pink-400/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-center sm:text-left">
-              <div className="flex items-center justify-center sm:justify-start gap-2 mb-1">
-                <Sparkles className="w-4 h-4 text-pink-300" />
-                <h4 className="text-sm md:text-base font-bold text-white">Masih ada pertanyaan lain?</h4>
-              </div>
-              <p className="text-xs md:text-sm text-white/70">
-                Punya saran fitur atau ingin request frame? Hubungi kami langsung.
-              </p>
-            </div>
-
-            <a 
-              href="https://instagram.com/fahilsum" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white text-xs md:text-sm font-semibold shadow-lg hover:shadow-xl transition transform hover:scale-[1.02] shrink-0"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>@fahilsum di Instagram</span>
-              <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-            </a>
-          </div>
-
-        </div>
+          <a
+            href="https://instagram.com/fahilsum"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-shutter hover:bg-shutter-hover text-white text-sm font-semibold shadow-shutter transition-colors duration-150 whitespace-nowrap shrink-0"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>@fahilsum di Instagram</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-85" />
+          </a>
+        </section>
       </main>
 
       <Footer />

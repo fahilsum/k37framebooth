@@ -1,3 +1,6 @@
+import { FrameTextTheme } from '../canvas/stripLayout';
+
+// Daftar warna background untuk photo strip (12 warna estetik)
 export const STRIP_BG_COLORS = [
   { id: 'white', name: 'White', color: '#ffffff' },
   { id: 'deep-black', name: 'Deep Black', color: '#181818' },
@@ -13,16 +16,36 @@ export const STRIP_BG_COLORS = [
   { id: 'dark-navy', name: 'Dark Navy', color: '#00004D' },
 ];
 
+// Default background
 export const DEFAULT_STRIP_BG = 'white';
 
-export const PNG_FRAMES = [
+export interface PngFrameOption {
+  id: string;
+  name: string;
+  file: string | null;
+  textTheme?: FrameTextTheme;
+}
+
+// Tambah array baru untuk PNG frames
+export const PNG_FRAMES: PngFrameOption[] = [
   { id: 'none', name: 'Tanpa Frame', file: null },
+  {
+    id: 'nailoong',
+    name: 'Nailoong (奶龙)',
+    file: '/frames/nailoong.png',
+    textTheme: 'warm-dark',
+  },
   { id: 'kpop', name: 'K-Pop Boyband (아이돌)', file: '/frames/kpop.png' },
   { id: 'knyv2', name: 'KnY v2 (Tanjiro & Co)', file: '/frames/knyv2.png' },
   { id: 'csm', name: 'Chainsaw Man', file: '/frames/csm.png' },
   { id: 'aot', name: 'Attack on Titan', file: '/frames/aot.png' },
   { id: 'kny', name: 'Kimetsu no Yaiba', file: '/frames/kny.png' },
-  { id: 'naruto', name: 'Naruto', file: '/frames/naruto.png' },
+  {
+    id: 'naruto',
+    name: 'Naruto',
+    file: '/frames/naruto.png',
+    textTheme: 'warm-dark',
+  },
   { id: 'spyfamily', name: 'Spy x Family', file: '/frames/spyfamily.png' },
   { id: 'jjk', name: 'Jujutsu Kaisen', file: '/frames/jjk.png' },
 ];

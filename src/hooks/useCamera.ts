@@ -13,7 +13,7 @@ interface UseCameraReturn {
   error: string | null;
   devices: CameraDevice[];
   selectedDeviceId: string | null;
-  startCamera: (deviceId?: string) => Promise<void>;
+  startCamera: (deviceId?: string, isAutoStart?: boolean) => Promise<void>;
   stopCamera: () => void;
   requestPermission: () => Promise<boolean>;
   hasPermission: boolean;
@@ -137,13 +137,30 @@ export const useCamera = (): UseCameraReturn => {
   }, [isBrowserSupported, getCameraDevices]);
 
   // Mulai kamera dengan strategi fallback otomatis
-  const startCamera = useCallback(async (deviceId?: string): Promise<void> => {
+  const startCamera = useCallback(async (deviceId?: string, isAutoStart: boolean = false): Promise<void> => {
     if (!isBrowserSupported()) {
       if (isMountedRef.current) {
         setStatus('error');
         setError('Browser tidak mendukung akses kamera.');
       }
       return;
+    }
+
+    // Cek status izin lebih awal saat auto-start agar tidak memicu penolakan berulang
+    if (isAutoStart && typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: 'camera' as PermissionName });
+        if (perm.state === 'denied') {
+          if (isMountedRef.current) {
+            setHasPermission(false);
+            setStatus('error');
+            setError('Izin akses kamera sedang diblokir di browser. Aktifkan izin kamera pada pengaturan browser Anda, atau unggah foto langsung dari perangkat.');
+          }
+          return;
+        }
+      } catch {
+        // Beberapa browser (seperti Safari) tidak mendukung query izin 'camera'; lanjutkan normal
+      }
     }
 
     // Bersihkan stream lama jika ada dan beri jeda singkat agar hardware melepaskan resource
@@ -217,7 +234,16 @@ export const useCamera = (): UseCameraReturn => {
         }
       } catch (err) {
         lastError = err;
-        console.warn(`Camera strategy #${i + 1} failed:`, err);
+        // Jika izin ditolak atau kamera tidak ditemukan, hentikan percobaan fallback segera
+        if (
+          err instanceof Error &&
+          (err.name === 'NotAllowedError' ||
+            err.name === 'PermissionDeniedError' ||
+            err.name === 'NotFoundError' ||
+            err.name === 'DevicesNotFoundError')
+        ) {
+          break;
+        }
         if (i < strategies.length - 1 && isMountedRef.current) {
           await new Promise(resolve => setTimeout(resolve, 120));
         }
@@ -276,10 +302,10 @@ export const useCamera = (): UseCameraReturn => {
       if (lastError instanceof Error) {
         const errMsg = lastError.message || '';
         if (lastError.name === 'NotAllowedError' || lastError.name === 'PermissionDeniedError') {
-          setError('Izin kamera ditolak. Silakan berikan izin kamera pada browser Anda.');
+          setError('Izin akses kamera ditolak. Aktifkan izin kamera pada bilah alamat browser Anda lalu coba lagi, atau unggah foto langsung dari perangkat.');
           setHasPermission(false);
         } else if (lastError.name === 'NotFoundError' || lastError.name === 'DevicesNotFoundError') {
-          setError(`${devName} tidak ditemukan atau terputus.`);
+          setError(`${devName} tidak ditemukan atau terputus. Anda tetap dapat mengunggah foto dari perangkat.`);
         } else if (
           lastError.name === 'NotReadableError' || 
           lastError.name === 'TrackStartError' || 
@@ -294,7 +320,6 @@ export const useCamera = (): UseCameraReturn => {
       } else {
         setError(`Gagal memulai ${devName}.`);
       }
-      console.error('startCamera error:', lastError);
     }
   }, [isBrowserSupported, stopCamera, getCameraDevices]);
 

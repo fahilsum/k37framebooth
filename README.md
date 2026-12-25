@@ -1,23 +1,81 @@
 # K37 Frame Booth
 
-**K37 Frame Booth** adalah aplikasi *photobooth web client-side* modern dengan gaya *classic 3-cut vertical photo strip* arcade khas Korea/Jepang. Seluruh proses pengambilan foto, filter, pemasangan bingkai stiker, hingga rendering kanvas resolusi tinggi diproses **100% di browser pengguna tanpa mengirim data foto ke server**.
+**K37 Frame Booth** adalah aplikasi web *self-photo booth* bergaya studio minimalis yang berjalan 100% langsung di peramban (*client-side*). Ambil 3 pose terbaik, tambahkan filter warna, efek wajah 2D dan makeup ringan, pilih warna kertas atau bingkai stiker kreatif, lalu unduh photo strip beresolusi tinggi dengan sudut membulat yang rapi.
 
 ---
 
 ## Fitur Utama
 
-- **Klasik 3-Cut Photo Strip:** Format vertikal 3 slot proporsional yang rapi dan siap cetak maupun dibagikan ke media sosial.
-- **Akses Kamera Fleksibel & Multi-Perangkat:** Dukungan kamera depan, belakang, webcam USB, maupun virtual camera (DroidCam/OBS) dengan tombol ganti kamera instan.
-- **8 Filter Warna Real-Time:** Filter live yang langsung diterapkan pada feed kamera dan hasil kanvas (Normal, Grayscale, Cyberpunk, Soft Pink, Warm Tone, dll).
-- **12 Pilihan Warna Latar Belakang:** Kustomisasi warna dasar kanvas strip foto sesuai selera atau konsep pose.
-- **Bingkai Stiker Tematik Eksklusif:** Pilihan bingkai stiker anime populer (*Demon Slayer, Naruto, Jujutsu Kaisen, Spy x Family, Attack on Titan, Chainsaw Man, K-Pop*).
-- **Smart Slot Control:** Kurang puas dengan pose di slot ke-2? Cukup pilih slot tersebut untuk mengulang foto tanpa harus mereset seluruh rangkaian dari awal.
-- **Hitung Mundur Otomatis:** Timer 3 detik yang presisi dengan opsi pembatalan jika belum siap.
-- **Ekspor Ultra HD Siap Cetak:** Kanvas beresolusi tinggi (1920 × 4240 px) berformat PNG dengan visual 1:1 antara preview dan file unduhan.
-- **100% Privat & Aman:** Tidak ada foto yang disimpan atau dikirim ke server. Dilengkapi *hardware track cleanup* dan *lifecycle safety*.
+- **Studio Split Interaktif**: Tampilan kamera utama yang lega berdampingan dengan pratinjau strip 3 potong secara *real-time*.
+- **Kontrol Kamera Lengkap**:
+  - Pilihan durasi hitung mundur **3, 5, atau 10 detik**.
+  - Tombol **Cermin (Mirror)** yang tersinkronisasi antara pratinjau kamera dan hasil jepretan.
+  - Efek **flash jepret**, ganti kamera depan/belakang, serta opsi **unggah foto dari perangkat** saat kamera tidak tersedia.
+- **8 Filter Warna Kamera**: Normal, Dreamy, Cool, Warm, Haru Film, Retro Film, B&W, dan Noir yang diterapkan konsisten hingga file akhir.
+- **Efek Wajah 2D & Makeup Ringan**: Deteksi wajah lokal di peramban untuk aksesori 2D lucu serta sentuhan perona pipi, lip tint, bintik wajah, dan stiker pipi dengan pengatur intensitas.
+- **12 Warna Kertas & Variasi Stiker Frame**: Kombinasikan palet kertas minimalis hingga gelap dengan beragam pilihan bingkai tematik penuh ekspresi, termasuk bingkai penuh karakter lucu.
+- **Smart Slot Retake**: Pilih dan ulangi satu slot pose tertentu langsung dari pratinjau strip tanpa perlu mengulang dari awal.
+- **Ekspor PNG Ultra HD Bersudut Membulat**: Hasil unduhan beresolusi **1920 × 4240 px** dengan sudut luar strip dan sudut 3 slot foto yang membulat halus, sama persis dengan pratinjau.
+- **Privasi Penuh (100% Lokal)**: Seluruh proses pemotretan, deteksi wajah, dan penyusunan kanvas berjalan di perangkat Anda menggunakan HTML5 Canvas tanpa mengunggah foto ke server mana pun.
+
+---
+
+## Teknologi yang Digunakan
+
+- **React 18** + **TypeScript**
+- **Vite**
+- **Tailwind CSS**
+- **React Router**
+- **Lucide React**
+- **MediaPipe Face Landmarker** (berjalan lokal di peramban untuk efek wajah 2D)
+- **HTML5 Canvas API**
+
+---
+
+## Menjalankan Secara Lokal
+
+### Prasyarat
+- Node.js 18 atau lebih baru
+- npm
+
+### Instalasi & Pengembangan
+
+```bash
+# 1. Pasang dependensi
+npm install
+
+# 2. Jalankan server pengembangan
+npm run dev
+```
+
+Buka peramban dan akses `http://localhost:3000`.
+
+### Build Produksi
+
+```bash
+npm run build
+npm run preview
+```
+
+---
+
+## Struktur Proyek Ringkas
+
+```text
+├── public/
+│   ├── frames/          # Aset bingkai PNG transparan (1920 × 4240 px)
+│   └── mediapipe/       # Aset WASM lokal untuk pelacakan wajah 2D
+├── src/
+│   ├── components/      # Komponen kamera, filter, efek wajah, frame, strip, & layout
+│   ├── hooks/           # Hook kamera, jepretan, pelacak wajah, dan unduhan
+│   ├── pages/           # Halaman Home, About, FAQ, dan Privacy Policy
+│   └── utils/           # Generator kanvas strip, geometri AR 2D, dan konfigurasi tema
+├── LICENSE
+└── README.md
+```
 
 ---
 
 ## Lisensi
 
-Proyek ini dikembangkan untuk penggunaan personal dan kreatif. Hak cipta karakter/stiker pada bingkai tematik tetap menjadi milik pemilik lisensi masing-masing anime.
+Proyek ini dirilis di bawah [MIT License](./LICENSE).

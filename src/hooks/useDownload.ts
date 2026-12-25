@@ -1,6 +1,10 @@
 import { useCallback } from 'react';
 import { PhotoData } from './usePhotoCapture';
 import { generatePhotoStrip } from '../utils/canvas/stripGenerator';
+import {
+  DEFAULT_STRIP_OUTER_RADIUS,
+  DEFAULT_STRIP_PHOTO_RADIUS,
+} from '../utils/canvas/stripLayout';
 import { STRIP_BG_COLORS } from '../utils/constants/frames';
 
 interface UseDownloadReturn {
@@ -24,7 +28,7 @@ export const useDownload = (): UseDownloadReturn => {
       const selectedBg = STRIP_BG_COLORS.find(c => c.id === stripBgColor);
       const bgHexColor = selectedBg?.color || '#ffffff';
 
-      // Generate strip dengan options Ultra HD (1920 x 4240 px, 300 DPI)
+      // Generate strip dengan options Ultra HD (1920 x 4240 px, 300 DPI) dan sudut membulat halus
       const dataUrl = await generatePhotoStrip(photos, {
         photoWidth: 1600,
         photoHeight: 1200,
@@ -33,11 +37,13 @@ export const useDownload = (): UseDownloadReturn => {
         borderTop: 160,
         borderBottom: 360,
         gapBetweenPhotos: 60,
+        outerCornerRadius: DEFAULT_STRIP_OUTER_RADIUS,
+        photoCornerRadius: DEFAULT_STRIP_PHOTO_RADIUS,
         backgroundColor: bgHexColor,
         watermarkText: 'K37',
         showCopyright: true,
-        copyrightYear: 2026,
-        pngFrameId: pngFrame
+        copyrightYear: new Date().getFullYear(),
+        pngFrameId: pngFrame,
       });
 
       if (!dataUrl) {

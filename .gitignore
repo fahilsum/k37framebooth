@@ -1,4 +1,6 @@
 gen1/
+bun.lock
+.aistudio
 src/assets/
 node_modules/
 dist/
